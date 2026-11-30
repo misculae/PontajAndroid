@@ -30,7 +30,7 @@ class AdBlockVpnService : VpnService() {
         "adservice.google.com", "adnxs.com", "adsrvr.org", "taboola.com",
         "outbrain.com", "app-measurement.com", "adcolony.com", "unityads.unity3d.com",
         "applovin.com", "vungle.com", "ironsrc.com", "chartboost.com",
-        "admob.com", "adform.net", "adroll.com", "criteo.com", " branch.io"
+        "admob.com", "adform.net", "adroll.com", "criteo.com", "branch.io"
     )
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
