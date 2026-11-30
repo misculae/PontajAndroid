@@ -20,7 +20,7 @@ class AdBlockVpnService : VpnService() {
     private val running = AtomicBoolean(false)
     private val blocked = setOf(
         "doubleclick.net", "googlesyndication.com", "googleadservices.com",
-        "adservice.google.com", "adnxs.com", "adsrvr.org", " taboola.com",
+        "adservice.google.com", "adnxs.com", "adsrvr.org", "taboola.com",
         "outbrain.com", "app-measurement.com", "adcolony.com", "unityads.unity3d.com",
         "applovin.com", "vungle.com", "ironsrc.com", "chartboost.com"
     )
@@ -83,7 +83,7 @@ class AdBlockVpnService : VpnService() {
         val dns = packet.copyOfRange(ihl + 8, ihl + udpLen)
         val domain = readQuestionName(dns) ?: return null
         val answer = if (blocked.any { domain == it || domain.endsWith(".$it") }) {
-            dns.copyOf().also { if (it.size >= 4) { it[2] = ((it[2].toInt() and 0x79) or 0x80).toByte(); it[3] = 3; it[6] = 0; it[7] = 0 } }
+            dns.copyOf().also { if (it.size >= 4) { it[2] = ((it[2].toInt() and 0x7f) or 0x80).toByte(); it[3] = ((it[3].toInt() and 0x70) or 0x83).toByte(); it[6] = 0; it[7] = 0 } }
         } else {
             val socket = DatagramSocket()
             try {
