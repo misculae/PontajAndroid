@@ -1,6 +1,8 @@
 package ro.misculae.smarthome
 
 import android.app.Activity
+import android.content.Context
+import android.net.wifi.WifiManager
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
@@ -16,6 +18,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicReference
 
 class MainActivity : Activity() {
     private val navy = Color.rgb(8, 18, 38)
@@ -67,8 +71,9 @@ class MainActivity : Activity() {
             setBackgroundColor(panel)
             setPadding(14, 8, 14, 8)
         }
-        ipInput.setText("192.168.0.129")
+        ipInput.setText(getPreferences(Context.MODE_PRIVATE).getString("esp32_ip", "192.168.0.129"))
         page.addView(ipInput, matchWrap())
+        page.addView(actionButton("CAUTĂ ESP32 ÎN REȚEA", green) { discoverEsp32() })
         page.addView(actionButton("CONECTARE", cyan) { readState() })
         connection = label("Deconectat", 15, Color.LTGRAY, true)
         page.addView(connection)
@@ -152,6 +157,7 @@ class MainActivity : Activity() {
                 val start = json.optString("pornire", "78").substringBefore(".")
                 val stop = json.optString("oprire", "70").substringBefore(".")
                 handler.post {
+                    getPreferences(Context.MODE_PRIVATE).edit().putString("esp32_ip", ipInput.text.toString().trim()).apply()
                     connection.text = "● Conectat la ESP32"
                     connection.setTextColor(green)
                     humidity.text = "Umiditate: $h %"
@@ -164,6 +170,78 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 handler.post {
                     connection.text = "● Nu se poate conecta. Verifică IP-ul și Wi-Fi-ul."
+                    connection.setTextColor(Color.rgb(255, 170, 70))
+                }
+            }
+        }
+    }
+
+
+    private fun discoverEsp32() {
+        connection.text = "Caut ESP32 în rețeaua Wi-Fi..."
+        connection.setTextColor(cyan)
+        worker.execute {
+            try {
+                val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val dhcp = wifi.dhcpInfo
+                val deviceIp = dhcp.ipAddress
+                if (deviceIp == 0) throw IllegalStateException("Telefonul nu este conectat la Wi-Fi.")
+                val a = deviceIp and 0xff
+                val b = (deviceIp shr 8) and 0xff
+                val c = (deviceIp shr 16) and 0xff
+                val d = (deviceIp shr 24) and 0xff
+                val prefix = "$a.$b.$c."
+                val found = AtomicReference<String?>(null)
+                val latch = CountDownLatch(254)
+                val scanner = Executors.newFixedThreadPool(32)
+                for (host in 1..254) {
+                    if (host == d) {
+                        latch.countDown()
+                        continue
+                    }
+                    scanner.execute {
+                        try {
+                            if (found.get() == null) {
+                                val ip = prefix + host
+                                val conn = (URL("http://$ip/state").openConnection() as HttpURLConnection).apply {
+                                    connectTimeout = 650
+                                    readTimeout = 650
+                                    requestMethod = "GET"
+                                }
+                                try {
+                                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                                    val json = JSONObject(body)
+                                    if (json.has("umiditate") && json.has("temperatura")) {
+                                        found.compareAndSet(null, ip)
+                                    }
+                                } finally {
+                                    conn.disconnect()
+                                }
+                            }
+                        } catch (_: Exception) {
+                        } finally {
+                            latch.countDown()
+                        }
+                    }
+                }
+                latch.await()
+                scanner.shutdownNow()
+                val ip = found.get()
+                handler.post {
+                    if (ip != null) {
+                        ipInput.setText(ip)
+                        getPreferences(Context.MODE_PRIVATE).edit().putString("esp32_ip", ip).apply()
+                        connection.text = "ESP32 găsit la $ip"
+                        connection.setTextColor(green)
+                        readState()
+                    } else {
+                        connection.text = "Nu am găsit ESP32. Verifică dacă telefonul și ESP32 sunt pe aceeași rețea Wi-Fi."
+                        connection.setTextColor(Color.rgb(255, 170, 70))
+                    }
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    connection.text = e.message ?: "Nu am putut căuta în rețea."
                     connection.setTextColor(Color.rgb(255, 170, 70))
                 }
             }
