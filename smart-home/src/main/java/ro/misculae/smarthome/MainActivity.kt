@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -29,6 +30,8 @@ class MainActivity : Activity() {
     private lateinit var temperature: TextView
     private lateinit var fanState: TextView
     private lateinit var modeState: TextView
+    private lateinit var startThreshold: EditText
+    private lateinit var stopThreshold: EditText
 
     private val poll = object : Runnable {
         override fun run() {
@@ -60,6 +63,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             textSize = 16f
             setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
             setBackgroundColor(panel)
             setPadding(14, 8, 14, 8)
         }
@@ -78,6 +82,16 @@ class MainActivity : Activity() {
         page.addView(temperature)
         page.addView(fanState)
         page.addView(modeState)
+        page.addView(space(12))
+
+        page.addView(section("PRAGURI UMIDITATE"))
+        page.addView(label("Pornește ventilatorul la (%)", 15, Color.WHITE, true))
+        startThreshold = numberInput("78")
+        page.addView(startThreshold, matchWrap())
+        page.addView(label("Oprește ventilatorul la (%)", 15, Color.WHITE, true))
+        stopThreshold = numberInput("70")
+        page.addView(stopThreshold, matchWrap())
+        page.addView(actionButton("SALVEAZĂ PRAGURILE", cyan) { saveThresholds() })
         page.addView(space(10))
 
         page.addView(actionButton("PORNIT MANUAL", green) { command("/on") })
@@ -145,6 +159,31 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun saveThresholds() {
+        val start = startThreshold.text.toString().toIntOrNull()
+        val stop = stopThreshold.text.toString().toIntOrNull()
+        if (start == null || stop == null || start !in 1..100 || stop !in 0..99 || start <= stop) {
+            connection.text = "Praguri invalide: pornirea trebuie să fie mai mare decât oprirea."
+            connection.setTextColor(Color.rgb(255, 170, 70))
+            return
+        }
+        worker.execute {
+            try {
+                request("/thresholds?start=$start&stop=$stop")
+                handler.post {
+                    connection.text = "Praguri trimise: pornire $start% / oprire $stop%."
+                    connection.setTextColor(green)
+                }
+                readState()
+            } catch (_: Exception) {
+                handler.post {
+                    connection.text = "Nu am putut salva pragurile. ESP32 trebuie actualizat pentru această comandă."
+                    connection.setTextColor(Color.rgb(255, 170, 70))
+                }
+            }
+        }
+    }
+
     private fun command(path: String) {
         worker.execute {
             try {
@@ -157,6 +196,17 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun numberInput(value: String): EditText = EditText(this).apply {
+        setText(value)
+        setTextColor(Color.WHITE)
+        setHintTextColor(Color.LTGRAY)
+        textSize = 18f
+        inputType = InputType.TYPE_CLASS_NUMBER
+        setSingleLine(true)
+        setBackgroundColor(panel)
+        setPadding(14, 8, 14, 8)
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
