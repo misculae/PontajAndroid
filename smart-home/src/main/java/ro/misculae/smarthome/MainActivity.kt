@@ -14,6 +14,8 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.text.InputType
 import android.view.View
+import android.animation.ObjectAnimator
+import android.view.animation.LinearInterpolator
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -53,6 +55,8 @@ class MainActivity : Activity() {
     private lateinit var humidity: TextView
     private lateinit var temperature: TextView
     private lateinit var fanState: TextView
+    private lateinit var fanIcon: ImageView
+    private var fanRotation: ObjectAnimator? = null
     private lateinit var modeState: TextView
     private lateinit var startThreshold: EditText
     private lateinit var stopThreshold: EditText
@@ -191,8 +195,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
-        val fanIcon = label("◉", 30, cyan, true)
-        fanTop.addView(fanIcon, LinearLayout.LayoutParams(dp(48), -2))
+        fanIcon = ImageView(this).apply {
+            setImageResource(ro.misculae.smarthome.R.drawable.ic_fan)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            imageTintList = android.content.res.ColorStateList.valueOf(muted)
+            contentDescription = "Ventilator oprit"
+        }
+        fanTop.addView(fanIcon, LinearLayout.LayoutParams(dp(48), dp(48)))
         val fanLabels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fanState = label("VENTILATOR OPRIT", 18, Color.WHITE, true)
         modeState = label("Mod de funcționare: --", 12, muted, false)
@@ -448,6 +457,7 @@ class MainActivity : Activity() {
                     val raw = fanValue.toString().uppercase()
                     val fan = if (raw == "PORNIT" || raw == "ON" || raw == "TRUE" || raw == "1") "PORNIT" else "OPRIT"
                     fanState.text = "Ventilator: $fan"
+                    setFanVisual(fan == "PORNIT")
                 }
                 val mode = json.optString("mod", json.optString("mode", ""))
                 if (mode.isNotBlank()) modeState.text = "Mod: $mode"
@@ -522,6 +532,7 @@ class MainActivity : Activity() {
                     humidity.text = "Umiditate: $h %"
                     temperature.text = "Temperatură: $t °C"
                     fanState.text = "Ventilator: $fan"
+                    setFanVisual(fan == "PORNIT")
                     modeState.text = "Mod: $mode"
                     if (!startThreshold.hasFocus()) startThreshold.setText(start)
                     if (!stopThreshold.hasFocus()) stopThreshold.setText(stop)
