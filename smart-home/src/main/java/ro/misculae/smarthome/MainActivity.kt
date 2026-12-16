@@ -9,6 +9,9 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import android.text.InputType
 import android.view.View
 import android.widget.Button
@@ -29,6 +32,11 @@ import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicReference
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : Activity() {
     private val navy = Color.rgb(8, 18, 38)
@@ -210,6 +218,13 @@ class MainActivity : Activity() {
         page.addView(label("MISCULAE SMART HOME  •  versiune în dezvoltare", 11, Color.rgb(130, 150, 180), false))
 
         setContentView(scroll)
+
+        // Reconectare automată la EMQX folosind parola salvată criptat pe telefon.
+        val savedMqttPassword = loadMqttPassword()
+        if (!savedMqttPassword.isNullOrBlank()) {
+            mqttPasswordInput.setText(savedMqttPassword)
+            handler.postDelayed({ connectMqtt() }, 500)
+        }
     }
 
     override fun onResume() {
@@ -231,7 +246,6 @@ class MainActivity : Activity() {
             return
         }
         getPreferences(Context.MODE_PRIVATE).edit().putString("mqtt_user", username).apply()
-        mqttPasswordInput.setText("")
         connection.text = "● Se conectează la EMQX prin TLS..."
         connection.setTextColor(cyan)
 
@@ -272,7 +286,10 @@ class MainActivity : Activity() {
                 }
                 mqttClient = client
                 mqttConnected = true
+                // Parola este păstrată criptat cu o cheie din Android Keystore.
+                saveMqttPassword(password)
                 handler.post {
+                    mqttPasswordInput.setText("")
                     connection.text = "● Conectat la EMQX • acces prin internet activ"
                     connection.setTextColor(green)
                 }
@@ -284,6 +301,55 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    private fun saveMqttPassword(password: String) {
+        try {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateMqttKey())
+            val encrypted = cipher.doFinal(password.toByteArray(Charsets.UTF_8))
+            val combined = cipher.iv + encrypted
+            getPreferences(Context.MODE_PRIVATE).edit()
+                .putString("mqtt_password_enc", Base64.encodeToString(combined, Base64.NO_WRAP))
+                .apply()
+        } catch (_: Exception) {
+            // Dacă stocarea securizată nu este disponibilă, parola nu se salvează.
+        }
+    }
+
+    private fun loadMqttPassword(): String? {
+        return try {
+            val encoded = getPreferences(Context.MODE_PRIVATE)
+                .getString("mqtt_password_enc", null) ?: return null
+            val combined = Base64.decode(encoded, Base64.NO_WRAP)
+            if (combined.size <= 12) return null
+            val iv = combined.copyOfRange(0, 12)
+            val encrypted = combined.copyOfRange(12, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateMqttKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(encrypted), Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun getOrCreateMqttKey(): SecretKey {
+        val alias = "misculae_smarthome_mqtt_key"
+        val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val existing = keyStore.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
     }
 
     private fun applyMqttMessage(topic: String, payload: String) {
