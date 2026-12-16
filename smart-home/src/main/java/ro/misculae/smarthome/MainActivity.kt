@@ -40,10 +40,12 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class MainActivity : Activity() {
-    private val navy = Color.rgb(8, 18, 38)
-    private val panel = Color.rgb(19, 39, 72)
-    private val cyan = Color.rgb(0, 190, 255)
-    private val green = Color.rgb(45, 220, 100)
+    private val navy = Color.rgb(6, 14, 30)
+    private val panel = Color.rgb(17, 32, 57)
+    private val cyan = Color.rgb(28, 196, 255)
+    private val green = Color.rgb(39, 205, 132)
+    private val muted = Color.rgb(157, 177, 205)
+    private val panelLight = Color.rgb(24, 45, 76)
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var ipInput: EditText
@@ -80,8 +82,8 @@ class MainActivity : Activity() {
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 24, 20, 28)
-            setBackgroundColor(navy)
+            setPadding(20, 22, 20, 30)
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(8, 20, 42), navy, Color.rgb(4, 10, 23)))
         }
         val scroll = ScrollView(this).apply {
             setFillViewport(true)
@@ -97,16 +99,16 @@ class MainActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         brandHeader.addView(brandIcon, LinearLayout.LayoutParams(
-            (76 * resources.displayMetrics.density).toInt(),
-            (76 * resources.displayMetrics.density).toInt()
+            (82 * resources.displayMetrics.density).toInt(),
+            (82 * resources.displayMetrics.density).toInt()
         ))
         val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandText.addView(label("MISCULAE", 27, Color.WHITE, true))
-        brandText.addView(label("SMART HOME", 17, cyan, true))
+        brandText.addView(label("MISCULAE", 29, Color.WHITE, true))
+        brandText.addView(label("SMART HOME  •  CONTROL INTELIGENT", 11, cyan, true))
         brandHeader.addView(brandText)
         page.addView(brandHeader)
-        page.addView(label("Controlează-ți casa și terenul, de oriunde.", 14, Color.LTGRAY, false))
-        page.addView(space(20))
+        page.addView(label("Casa ta, sub control. Oriunde te-ai afla.", 14, muted, false))
+        page.addView(space(22))
 
         val homeTag = label("⌂   ACASĂ", 14, Color.WHITE, true)
         homeTag.background = rounded(Color.rgb(25, 55, 88), 24)
@@ -162,19 +164,19 @@ class MainActivity : Activity() {
         page.addView(connectionCard)
         page.addView(space(20))
 
-        page.addView(label("MONITORIZARE", 12, cyan, true))
-        page.addView(label("Ventilator baie", 22, Color.WHITE, true))
+        page.addView(label("01  /  MONITORIZARE", 11, cyan, true))
+        page.addView(label("Climat baie", 24, Color.WHITE, true))
         page.addView(space(8))
         val metrics = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
         }
         val humidityCard = card()
         humidity = label("--%", 30, Color.WHITE, true)
-        humidityCard.addView(label("UMIDITATE", 11, Color.LTGRAY, true))
+        humidityCard.addView(label("◉  UMIDITATE", 11, muted, true))
         humidityCard.addView(humidity)
         val temperatureCard = card()
         temperature = label("--°C", 30, Color.WHITE, true)
-        temperatureCard.addView(label("TEMPERATURĂ", 11, Color.LTGRAY, true))
+        temperatureCard.addView(label("♨  TEMPERATURĂ", 11, muted, true))
         temperatureCard.addView(temperature)
         val half = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         half.marginEnd = 8
@@ -186,7 +188,7 @@ class MainActivity : Activity() {
         page.addView(space(12))
 
         val fanCard = card()
-        fanCard.addView(label("STAREA SISTEMULUI", 11, Color.LTGRAY, true))
+        fanCard.addView(label("02  /  CONTROL VENTILATOR", 11, cyan, true))
         fanState = label("VENTILATOR OPRIT", 20, Color.WHITE, true)
         modeState = label("Mod: --", 14, cyan, true)
         fanCard.addView(fanState)
@@ -210,8 +212,8 @@ class MainActivity : Activity() {
         page.addView(space(16))
 
         val thresholdCard = card()
-        thresholdCard.addView(label("AUTOMATIZARE", 12, cyan, true))
-        thresholdCard.addView(label("Praguri de umiditate", 19, Color.WHITE, true))
+        thresholdCard.addView(label("03  /  AUTOMATIZARE", 11, cyan, true))
+        thresholdCard.addView(label("Reglaje umiditate", 21, Color.WHITE, true))
         thresholdCard.addView(label("Pornește ventilatorul la (%)", 13, Color.LTGRAY, true))
         startThreshold = numberInput("78")
         thresholdCard.addView(startThreshold, matchWrap())
@@ -222,7 +224,7 @@ class MainActivity : Activity() {
         page.addView(thresholdCard)
         page.addView(space(20))
 
-        page.addView(label("TEREN", 12, cyan, true))
+        page.addView(label("04  /  EXTINDERE", 11, cyan, true))
         val landCard = card()
         landCard.addView(label("Sistem fotovoltaic", 18, Color.WHITE, true))
         landCard.addView(label("Monitorizare invertor și baterie", 14, Color.LTGRAY, false))
@@ -230,7 +232,7 @@ class MainActivity : Activity() {
         landCard.addView(label("Aceste module vor fi adăugate în etapele următoare.", 12, Color.rgb(150, 170, 195), false))
         page.addView(landCard)
         page.addView(space(18))
-        page.addView(label("MISCULAE SMART HOME  •  versiune în dezvoltare", 11, Color.rgb(130, 150, 180), false))
+        page.addView(label("MISCULAE SMART HOME   •   CONTROL SIMPLU, CASĂ INTELIGENTĂ", 10, Color.rgb(112, 137, 171), true))
 
         setContentView(scroll)
 
@@ -612,8 +614,13 @@ class MainActivity : Activity() {
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(panel, 20)
-        setPadding(18, 16, 18, 16)
+        background = GradientDrawable().apply {
+            setColor(panel)
+            cornerRadius = 22 * resources.displayMetrics.density
+            setStroke((1 * resources.displayMetrics.density).toInt(), Color.rgb(37, 67, 105))
+        }
+        elevation = 3 * resources.displayMetrics.density
+        setPadding(18, 17, 18, 17)
         val lp = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -656,9 +663,15 @@ class MainActivity : Activity() {
         Button(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
-            background = rounded(color, 14)
-            setPadding(10, 8, 10, 8)
+            background = GradientDrawable().apply {
+                setColor(color)
+                cornerRadius = 15 * resources.displayMetrics.density
+                setStroke((1 * resources.displayMetrics.density).toInt(), Color.argb(55, 255, 255, 255))
+            }
+            elevation = 2 * resources.displayMetrics.density
+            setPadding(12, 10, 12, 10)
             isAllCaps = false
+            setTypeface(null, Typeface.BOLD)
             textSize = 13f
             setOnClickListener { action() }
         }
