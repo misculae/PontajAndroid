@@ -77,20 +77,52 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = navy
-        window.navigationBarColor = navy
+        window.statusBarColor = Color.rgb(5, 12, 25)
+        window.navigationBarColor = Color.rgb(5, 12, 25)
+
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        fun gap(v: Int) = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(1, dp(v))
+        }
+        fun heading(kicker: String, title: String): LinearLayout =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(kicker, 10, cyan, true))
+                addView(label(title, 23, Color.WHITE, true))
+            }
+        fun metricTile(caption: String, valueView: TextView, accent: Int): LinearLayout =
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(17, 34, 59))
+                    cornerRadius = dp(20).toFloat()
+                    setStroke(dp(1), Color.rgb(39, 67, 101))
+                }
+                setPadding(dp(16), dp(14), dp(16), dp(14))
+                addView(label(caption, 10, muted, true))
+                valueView.textSize = 27f
+                valueView.setTextColor(accent)
+                valueView.setPadding(0, dp(7), 0, 0)
+                addView(valueView)
+            }
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(20, 22, 20, 30)
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.rgb(8, 20, 42), navy, Color.rgb(4, 10, 23)))
+            setPadding(dp(18), dp(18), dp(18), dp(34))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.rgb(5, 15, 32), Color.rgb(8, 21, 42), Color.rgb(4, 10, 22))
+            )
         }
         val scroll = ScrollView(this).apply {
             setFillViewport(true)
+            clipToPadding = false
             addView(page)
         }
 
-        val brandHeader = LinearLayout(this).apply {
+        // Antet nou: identitate vizuală și stare de conectare.
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
         }
@@ -98,30 +130,120 @@ class MainActivity : Activity() {
             setImageResource(ro.misculae.smarthome.R.drawable.ic_smart_home)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        brandHeader.addView(brandIcon, LinearLayout.LayoutParams(
-            (82 * resources.displayMetrics.density).toInt(),
-            (82 * resources.displayMetrics.density).toInt()
-        ))
-        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brandText.addView(label("MISCULAE", 29, Color.WHITE, true))
-        brandText.addView(label("SMART HOME  •  CONTROL INTELIGENT", 11, cyan, true))
-        brandHeader.addView(brandText)
-        page.addView(brandHeader)
-        page.addView(label("Casa ta, sub control. Oriunde te-ai afla.", 14, muted, false))
-        page.addView(space(22))
+        header.addView(brandIcon, LinearLayout.LayoutParams(dp(64), dp(64)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+        }
+        brand.addView(label("MISCULAE", 25, Color.WHITE, true))
+        brand.addView(label("SMART HOME", 11, cyan, true))
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val homePill = label("⌂  ACASĂ", 11, Color.WHITE, true).apply {
+            background = rounded(Color.rgb(24, 66, 91), 30)
+            setPadding(dp(13), dp(9), dp(13), dp(9))
+        }
+        header.addView(homePill)
+        page.addView(header)
+        page.addView(gap(18))
 
-        val homeTag = label("⌂   ACASĂ", 14, Color.WHITE, true)
-        homeTag.background = rounded(Color.rgb(25, 55, 88), 24)
-        homeTag.setPadding(18, 10, 18, 10)
-        page.addView(homeTag, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ))
-        page.addView(space(14))
+        // Climatul este acum primul element și ocupă vizual centrul ecranului.
+        val climate = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(18, 68, 105), Color.rgb(15, 39, 72), Color.rgb(13, 29, 54))
+            ).apply {
+                cornerRadius = dp(26).toFloat()
+                setStroke(dp(1), Color.rgb(46, 112, 153))
+            }
+            setPadding(dp(20), dp(19), dp(20), dp(20))
+        }
+        climate.addView(label("MONITORIZARE ÎN TIMP REAL", 10, Color.rgb(130, 222, 255), true))
+        climate.addView(label("Climat interior", 25, Color.WHITE, true))
+        climate.addView(label("BAIE  •  SENZOR ESP32", 10, Color.rgb(183, 208, 231), true))
+        climate.addView(gap(16))
+        val metrics = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        humidity = label("-- %", 28, Color.WHITE, true)
+        temperature = label("-- °C", 28, Color.WHITE, true)
+        val humTile = metricTile("◉  UMIDITATE", humidity, Color.rgb(83, 222, 224))
+        val tempTile = metricTile("♨  TEMPERATURĂ", temperature, Color.rgb(255, 190, 104))
+        val leftMetric = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) }
+        val rightMetric = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(6) }
+        metrics.addView(humTile, leftMetric)
+        metrics.addView(tempTile, rightMetric)
+        climate.addView(metrics)
+        page.addView(climate)
+        page.addView(gap(20))
 
+        // Control ventilator, într-un panou distinct.
+        page.addView(heading("CONTROL INTELIGENT", "Ventilator baie"))
+        page.addView(gap(10))
+        val fanCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(13, 30, 53))
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(1), Color.rgb(37, 75, 111))
+            }
+            setPadding(dp(19), dp(18), dp(19), dp(18))
+        }
+        val fanTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val fanIcon = label("◉", 30, cyan, true)
+        fanTop.addView(fanIcon, LinearLayout.LayoutParams(dp(48), -2))
+        val fanLabels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fanState = label("VENTILATOR OPRIT", 18, Color.WHITE, true)
+        modeState = label("Mod de funcționare: --", 12, muted, false)
+        fanLabels.addView(fanState)
+        fanLabels.addView(modeState)
+        fanTop.addView(fanLabels)
+        fanCard.addView(fanTop)
+        fanCard.addView(gap(16))
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val onButton = actionButton("PORNIT", green) { command("/on") }
+        val offButton = actionButton("OPRIT", Color.rgb(181, 62, 79)) { command("/off") }
+        val autoButton = actionButton("AUTOMAT", Color.rgb(27, 145, 207)) { command("/auto") }
+        listOf(onButton, offButton, autoButton).forEachIndexed { index, button ->
+            val lp = LinearLayout.LayoutParams(0, dp(52), 1f)
+            if (index > 0) lp.marginStart = dp(7)
+            controls.addView(button, lp)
+        }
+        fanCard.addView(controls)
+        page.addView(fanCard)
+        page.addView(gap(20))
+
+        // Automatizare: pragurile rămân editabile și salvabile.
+        page.addView(heading("AUTOMATIZARE", "Reglaje umiditate"))
+        page.addView(gap(10))
+        val thresholdCard = card()
+        thresholdCard.addView(label("Ventilatorul pornește și se oprește automat după pragurile stabilite.", 13, muted, false))
+        thresholdCard.addView(gap(8))
+        val thresholdRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val startColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val stopColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        startColumn.addView(label("PORNEȘTE LA (%)", 10, cyan, true))
+        startThreshold = numberInput("78")
+        startColumn.addView(startThreshold, matchWrap())
+        stopColumn.addView(label("OPREȘTE LA (%)", 10, cyan, true))
+        stopThreshold = numberInput("70")
+        stopColumn.addView(stopThreshold, matchWrap())
+        thresholdRow.addView(startColumn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(7) })
+        thresholdRow.addView(stopColumn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(7) })
+        thresholdCard.addView(thresholdRow)
+        thresholdCard.addView(gap(10))
+        thresholdCard.addView(actionButton("SALVEAZĂ PRAGURILE", cyan) { saveThresholds() })
+        page.addView(thresholdCard)
+        page.addView(gap(20))
+
+        // Conexiunea este mutată mai jos, separat de comenzile uzuale.
+        page.addView(heading("CONECTIVITATE", "Conexiune dispozitiv"))
+        page.addView(gap(10))
         val connectionCard = card()
-        connection = label("●  Se verifică legătura cu ESP32...", 14, Color.LTGRAY, true)
+        connection = label("●  Se verifică legătura cu ESP32...", 13, Color.LTGRAY, true)
         connectionCard.addView(connection)
-        page.addView(label("DISPOZITIV", 12, cyan, true))
+        connectionCard.addView(gap(8))
         ipInput = EditText(this).apply {
             hint = "Adresa IP a ESP32"
             setHintTextColor(Color.rgb(145, 163, 190))
@@ -130,13 +252,14 @@ class MainActivity : Activity() {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             background = rounded(Color.rgb(29, 48, 77), 14)
-            setPadding(16, 12, 16, 12)
+            setPadding(dp(15), dp(12), dp(15), dp(12))
         }
         ipInput.setText(getPreferences(Context.MODE_PRIVATE).getString("esp32_ip", "192.168.0.129"))
         connectionCard.addView(ipInput, matchWrap())
-        connectionCard.addView(actionButton("⌕  CAUTĂ ESP32 ÎN REȚEA", green) { discoverEsp32() })
+        connectionCard.addView(actionButton("CAUTĂ ESP32 ÎN REȚEA", green) { discoverEsp32() })
         connectionCard.addView(actionButton("CONECTARE LOCALĂ", cyan) { readState() })
-        connectionCard.addView(label("ACCES DE LA DISTANȚĂ • MQTT SECURIZAT", 12, cyan, true))
+        connectionCard.addView(gap(8))
+        connectionCard.addView(label("ACCES DE LA DISTANȚĂ  •  MQTT SECURIZAT", 10, cyan, true))
         mqttUserInput = EditText(this).apply {
             hint = "Utilizator MQTT"
             setHintTextColor(Color.rgb(145, 163, 190))
@@ -145,101 +268,43 @@ class MainActivity : Activity() {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             background = rounded(Color.rgb(29, 48, 77), 14)
-            setPadding(16, 12, 16, 12)
+            setPadding(dp(15), dp(12), dp(15), dp(12))
         }
         mqttUserInput.setText(getPreferences(Context.MODE_PRIVATE).getString("mqtt_user", "misculae_esp32"))
         connectionCard.addView(mqttUserInput, matchWrap())
         mqttPasswordInput = EditText(this).apply {
-            hint = "Parola MQTT (nu se salvează)"
+            hint = "Parola MQTT (salvată securizat după conectare)"
             setHintTextColor(Color.rgb(145, 163, 190))
             setTextColor(Color.WHITE)
             textSize = 15f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             background = rounded(Color.rgb(29, 48, 77), 14)
-            setPadding(16, 12, 16, 12)
+            setPadding(dp(15), dp(12), dp(15), dp(12))
         }
+        mqttPasswordInput.setText(loadMqttPassword() ?: "")
         connectionCard.addView(mqttPasswordInput, matchWrap())
         connectionCard.addView(actionButton("CONECTARE PRIN INTERNET", green) { connectMqtt() })
         page.addView(connectionCard)
-        page.addView(space(20))
+        page.addView(gap(20))
 
-        page.addView(label("01  /  MONITORIZARE", 11, cyan, true))
-        page.addView(label("Climat baie", 24, Color.WHITE, true))
-        page.addView(space(8))
-        val metrics = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
-        val humidityCard = card()
-        humidity = label("--%", 30, Color.WHITE, true)
-        humidityCard.addView(label("◉  UMIDITATE", 11, muted, true))
-        humidityCard.addView(humidity)
-        val temperatureCard = card()
-        temperature = label("--°C", 30, Color.WHITE, true)
-        temperatureCard.addView(label("♨  TEMPERATURĂ", 11, muted, true))
-        temperatureCard.addView(temperature)
-        val half = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        half.marginEnd = 8
-        metrics.addView(humidityCard, half)
-        val half2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        half2.marginStart = 8
-        metrics.addView(temperatureCard, half2)
-        page.addView(metrics)
-        page.addView(space(12))
-
-        val fanCard = card()
-        fanCard.addView(label("02  /  CONTROL VENTILATOR", 11, cyan, true))
-        fanState = label("VENTILATOR OPRIT", 20, Color.WHITE, true)
-        modeState = label("Mod: --", 14, cyan, true)
-        fanCard.addView(fanState)
-        fanCard.addView(modeState)
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val onButton = actionButton("PORNIT", green) { command("/on") }
-        val offButton = actionButton("OPRIT", Color.rgb(190, 62, 76)) { command("/off") }
-        val autoButton = actionButton("AUTO", cyan) { command("/auto") }
-        val third = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        third.marginEnd = 4
-        controls.addView(onButton, third)
-        val third2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        third2.marginStart = 4
-        third2.marginEnd = 4
-        controls.addView(offButton, third2)
-        val third3 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        third3.marginStart = 4
-        controls.addView(autoButton, third3)
-        fanCard.addView(controls)
-        page.addView(fanCard)
-        page.addView(space(16))
-
-        val thresholdCard = card()
-        thresholdCard.addView(label("03  /  AUTOMATIZARE", 11, cyan, true))
-        thresholdCard.addView(label("Reglaje umiditate", 21, Color.WHITE, true))
-        thresholdCard.addView(label("Pornește ventilatorul la (%)", 13, Color.LTGRAY, true))
-        startThreshold = numberInput("78")
-        thresholdCard.addView(startThreshold, matchWrap())
-        thresholdCard.addView(label("Oprește ventilatorul la (%)", 13, Color.LTGRAY, true))
-        stopThreshold = numberInput("70")
-        thresholdCard.addView(stopThreshold, matchWrap())
-        thresholdCard.addView(actionButton("SALVEAZĂ SETĂRILE", cyan) { saveThresholds() })
-        page.addView(thresholdCard)
-        page.addView(space(20))
-
-        page.addView(label("04  /  EXTINDERE", 11, cyan, true))
-        val landCard = card()
-        landCard.addView(label("Sistem fotovoltaic", 18, Color.WHITE, true))
-        landCard.addView(label("Monitorizare invertor și baterie", 14, Color.LTGRAY, false))
-        landCard.addView(label("Irigare și senzori", 14, Color.LTGRAY, false))
-        landCard.addView(label("Aceste module vor fi adăugate în etapele următoare.", 12, Color.rgb(150, 170, 195), false))
-        page.addView(landCard)
-        page.addView(space(18))
-        page.addView(label("MISCULAE SMART HOME   •   CONTROL SIMPLU, CASĂ INTELIGENTĂ", 10, Color.rgb(112, 137, 171), true))
+        page.addView(heading("URMĂTOARELE MODULE", "Extindere sistem"))
+        page.addView(gap(10))
+        val futureCard = card()
+        futureCard.addView(label("⚡  Sistem fotovoltaic", 15, Color.WHITE, true))
+        futureCard.addView(label("Invertor și baterie", 12, muted, false))
+        futureCard.addView(gap(5))
+        futureCard.addView(label("💧  Irigare inteligentă", 15, Color.WHITE, true))
+        futureCard.addView(label("Electrovalve și senzori de sol", 12, muted, false))
+        page.addView(futureCard)
+        page.addView(gap(18))
+        page.addView(label("MISCULAE SMART HOME   •   CASA TA, SUB CONTROL", 10, Color.rgb(112, 137, 171), true))
 
         setContentView(scroll)
 
-        // Reconectare automată la EMQX folosind parola salvată criptat pe telefon.
+        // Reconectare automată folosind parola criptată deja salvată pe telefon.
         val savedMqttPassword = loadMqttPassword()
         if (!savedMqttPassword.isNullOrBlank()) {
-            mqttPasswordInput.setText(savedMqttPassword)
             handler.postDelayed({ connectMqtt() }, 500)
         }
     }
