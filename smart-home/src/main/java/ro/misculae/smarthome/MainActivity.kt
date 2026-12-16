@@ -17,6 +17,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
@@ -87,9 +88,23 @@ class MainActivity : Activity() {
             addView(page)
         }
 
-        page.addView(label("BUN VENIT", 13, cyan, true))
-        page.addView(label("MISCULAE", 32, Color.WHITE, true))
-        page.addView(label("SMART HOME", 20, cyan, true))
+        val brandHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val brandIcon = ImageView(this).apply {
+            setImageResource(ro.misculae.smarthome.R.drawable.ic_smart_home)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        brandHeader.addView(brandIcon, LinearLayout.LayoutParams(
+            (76 * resources.displayMetrics.density).toInt(),
+            (76 * resources.displayMetrics.density).toInt()
+        ))
+        val brandText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        brandText.addView(label("MISCULAE", 27, Color.WHITE, true))
+        brandText.addView(label("SMART HOME", 17, cyan, true))
+        brandHeader.addView(brandText)
+        page.addView(brandHeader)
         page.addView(label("Controlează-ți casa și terenul, de oriunde.", 14, Color.LTGRAY, false))
         page.addView(space(20))
 
