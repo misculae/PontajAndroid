@@ -142,6 +142,8 @@ class MainActivity : Activity() {
                 val t = json.optString("temperatura", "--")
                 val fan = if (json.optBoolean("ventilator")) "PORNIT" else "OPRIT"
                 val mode = json.optString("mod", "--")
+                val start = json.optString("pornire", "78").substringBefore(".")
+                val stop = json.optString("oprire", "70").substringBefore(".")
                 handler.post {
                     connection.text = "● Conectat la ESP32"
                     connection.setTextColor(green)
@@ -149,6 +151,8 @@ class MainActivity : Activity() {
                     temperature.text = "Temperatură: $t °C"
                     fanState.text = "Ventilator: $fan"
                     modeState.text = "Mod: $mode"
+                    if (!startThreshold.hasFocus()) startThreshold.setText(start)
+                    if (!stopThreshold.hasFocus()) stopThreshold.setText(stop)
                 }
             } catch (e: Exception) {
                 handler.post {
@@ -169,7 +173,9 @@ class MainActivity : Activity() {
         }
         worker.execute {
             try {
-                request("/thresholds?start=$start&stop=$stop")
+                val response = request("/thresholds?start=$start&stop=$stop")
+                    ?: throw IllegalStateException("Răspuns gol de la ESP32")
+                if (response.trim() != "OK") throw IllegalStateException("ESP32 a refuzat pragurile: $response")
                 handler.post {
                     connection.text = "Praguri trimise: pornire $start% / oprire $stop%."
                     connection.setTextColor(green)
