@@ -258,7 +258,7 @@ class MainActivity : Activity() {
 
                 val options = MqttConnectOptions().apply {
                     userName = username
-                    password = password.toCharArray()
+                    this.password = password.toCharArray()
                     isCleanSession = true
                     isAutomaticReconnect = true
                     connectionTimeout = 15
