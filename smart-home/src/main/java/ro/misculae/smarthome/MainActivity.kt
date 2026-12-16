@@ -17,6 +17,13 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONObject
+import org.eclipse.paho.client.mqttv3.IMqttDeliveryToken
+import org.eclipse.paho.client.mqttv3.MqttCallback
+import org.eclipse.paho.client.mqttv3.MqttClient
+import org.eclipse.paho.client.mqttv3.MqttConnectOptions
+import org.eclipse.paho.client.mqttv3.MqttMessage
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence
+import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -38,6 +45,17 @@ class MainActivity : Activity() {
     private lateinit var modeState: TextView
     private lateinit var startThreshold: EditText
     private lateinit var stopThreshold: EditText
+    private lateinit var mqttUserInput: EditText
+    private lateinit var mqttPasswordInput: EditText
+
+    @Volatile private var mqttConnected = false
+    @Volatile private var mqttClient: MqttClient? = null
+
+    private val mqttHost = "sdd61a0a.aka.eu-central-1.emqxsl.com"
+    private val mqttPort = 8883
+    private val topicCommand = "misculae/acasa/baie/ventilator/cmd"
+    private val topicState = "misculae/acasa/baie/ventilator/state"
+    private val topicTelemetry = "misculae/acasa/baie/ventilator/telemetry"
 
     private val poll = object : Runnable {
         override fun run() {
@@ -92,7 +110,32 @@ class MainActivity : Activity() {
         ipInput.setText(getPreferences(Context.MODE_PRIVATE).getString("esp32_ip", "192.168.0.129"))
         connectionCard.addView(ipInput, matchWrap())
         connectionCard.addView(actionButton("⌕  CAUTĂ ESP32 ÎN REȚEA", green) { discoverEsp32() })
-        connectionCard.addView(actionButton("CONECTARE", cyan) { readState() })
+        connectionCard.addView(actionButton("CONECTARE LOCALĂ", cyan) { readState() })
+        connectionCard.addView(label("ACCES DE LA DISTANȚĂ • MQTT SECURIZAT", 12, cyan, true))
+        mqttUserInput = EditText(this).apply {
+            hint = "Utilizator MQTT"
+            setHintTextColor(Color.rgb(145, 163, 190))
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT
+            background = rounded(Color.rgb(29, 48, 77), 14)
+            setPadding(16, 12, 16, 12)
+        }
+        mqttUserInput.setText(getPreferences(Context.MODE_PRIVATE).getString("mqtt_user", "misculae_esp32"))
+        connectionCard.addView(mqttUserInput, matchWrap())
+        mqttPasswordInput = EditText(this).apply {
+            hint = "Parola MQTT (nu se salvează)"
+            setHintTextColor(Color.rgb(145, 163, 190))
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            background = rounded(Color.rgb(29, 48, 77), 14)
+            setPadding(16, 12, 16, 12)
+        }
+        connectionCard.addView(mqttPasswordInput, matchWrap())
+        connectionCard.addView(actionButton("CONECTARE PRIN INTERNET", green) { connectMqtt() })
         page.addView(connectionCard)
         page.addView(space(20))
 
@@ -179,6 +222,115 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    private fun connectMqtt() {
+        val username = mqttUserInput.text.toString().trim()
+        val password = mqttPasswordInput.text.toString()
+        if (username.isBlank() || password.isBlank()) {
+            connection.text = "Introdu utilizatorul și parola MQTT."
+            connection.setTextColor(Color.rgb(255, 170, 70))
+            return
+        }
+        getPreferences(Context.MODE_PRIVATE).edit().putString("mqtt_user", username).apply()
+        mqttPasswordInput.setText("")
+        connection.text = "● Se conectează la EMQX prin TLS..."
+        connection.setTextColor(cyan)
+
+        worker.execute {
+            try {
+                val clientId = "smarthome-android-" + UUID.randomUUID().toString().replace("-", "").take(12)
+                val client = MqttClient("ssl://$mqttHost:$mqttPort", clientId, MemoryPersistence())
+                client.setCallback(object : MqttCallback {
+                    override fun connectionLost(cause: Throwable?) {
+                        mqttConnected = false
+                        handler.post {
+                            connection.text = "● MQTT deconectat. Se încearcă reconectarea..."
+                            connection.setTextColor(Color.rgb(255, 170, 70))
+                        }
+                    }
+
+                    override fun messageArrived(topic: String, message: MqttMessage) {
+                        val payload = String(message.payload, Charsets.UTF_8)
+                        handler.post { applyMqttMessage(topic, payload) }
+                    }
+
+                    override fun deliveryComplete(token: IMqttDeliveryToken?) {}
+                })
+
+                val options = MqttConnectOptions().apply {
+                    userName = username
+                    password = password.toCharArray()
+                    isCleanSession = true
+                    isAutomaticReconnect = true
+                    connectionTimeout = 15
+                    keepAliveInterval = 30
+                }
+                client.connect(options)
+                client.subscribe(arrayOf(topicState, topicTelemetry), intArrayOf(1, 1))
+
+                mqttClient?.let { old ->
+                    try { if (old.isConnected) old.disconnect() } catch (_: Exception) {}
+                }
+                mqttClient = client
+                mqttConnected = true
+                handler.post {
+                    connection.text = "● Conectat la EMQX • acces prin internet activ"
+                    connection.setTextColor(green)
+                }
+            } catch (e: Exception) {
+                mqttConnected = false
+                handler.post {
+                    connection.text = "Conectare MQTT eșuată: ${e.message ?: "verifică datele"}"
+                    connection.setTextColor(Color.rgb(255, 170, 70))
+                }
+            }
+        }
+    }
+
+    private fun applyMqttMessage(topic: String, payload: String) {
+        try {
+            val json = JSONObject(payload)
+            if (topic == topicTelemetry) {
+                val h = json.optString("umiditate", json.optString("humidity", "--"))
+                val t = json.optString("temperatura", json.optString("temperature", "--"))
+                if (h != "--") humidity.text = "Umiditate: $h %"
+                if (t != "--") temperature.text = "Temperatură: $t °C"
+            } else if (topic == topicState) {
+                val fanValue = json.opt("ventilator") ?: json.opt("fan")
+                if (fanValue != null && fanValue != JSONObject.NULL) {
+                    val raw = fanValue.toString().uppercase()
+                    val fan = if (raw == "PORNIT" || raw == "ON" || raw == "TRUE" || raw == "1") "PORNIT" else "OPRIT"
+                    fanState.text = "Ventilator: $fan"
+                }
+                val mode = json.optString("mod", json.optString("mode", ""))
+                if (mode.isNotBlank()) modeState.text = "Mod: $mode"
+                val start = json.optString("pornire", json.optString("start", ""))
+                val stop = json.optString("oprire", json.optString("stop", ""))
+                if (start.isNotBlank() && !startThreshold.hasFocus()) startThreshold.setText(start.substringBefore("."))
+                if (stop.isNotBlank() && !stopThreshold.hasFocus()) stopThreshold.setText(stop.substringBefore("."))
+            }
+            connection.text = if (mqttConnected) "● Conectat la EMQX • date primite prin internet" else "Date MQTT primite"
+            connection.setTextColor(green)
+        } catch (_: Exception) {
+            // Ignorăm mesajele care nu sunt JSON; conexiunea MQTT rămâne activă.
+        }
+    }
+
+    private fun publishMqtt(command: String): Boolean {
+        return try {
+            val client = mqttClient
+            if (client == null || !client.isConnected) {
+                mqttConnected = false
+                false
+            } else {
+                val message = MqttMessage(command.toByteArray(Charsets.UTF_8)).apply { qos = 1 }
+                client.publish(topicCommand, message)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun baseUrl(): String {
         val host = ipInput.text.toString().trim().removePrefix("http://").removeSuffix("/")
         return "http://$host"
@@ -227,9 +379,11 @@ class MainActivity : Activity() {
                     if (!stopThreshold.hasFocus()) stopThreshold.setText(stop)
                 }
             } catch (e: Exception) {
-                handler.post {
-                    connection.text = "● Nu se poate conecta. Verifică IP-ul și Wi-Fi-ul."
-                    connection.setTextColor(Color.rgb(255, 170, 70))
+                if (!mqttConnected) {
+                    handler.post {
+                        connection.text = "● Nu se poate conecta local. Pentru acces de la distanță conectează MQTT."
+                        connection.setTextColor(Color.rgb(255, 170, 70))
+                    }
                 }
             }
         }
@@ -317,6 +471,13 @@ class MainActivity : Activity() {
         }
         worker.execute {
             try {
+                if (mqttConnected && publishMqtt("THRESHOLDS:$start,$stop")) {
+                    handler.post {
+                        connection.text = "Praguri trimise prin internet: pornire $start% / oprire $stop%."
+                        connection.setTextColor(green)
+                    }
+                    return@execute
+                }
                 val response = request("/thresholds?start=$start&stop=$stop")
                     ?: throw IllegalStateException("Răspuns gol de la ESP32")
                 if (response.trim() != "OK") throw IllegalStateException("ESP32 a refuzat pragurile: $response")
@@ -335,13 +496,27 @@ class MainActivity : Activity() {
     }
 
     private fun command(path: String) {
+        val mqttCommand = when (path) {
+            "/on" -> "ON"
+            "/off" -> "OFF"
+            "/auto" -> "AUTO"
+            "/stop" -> "STOP"
+            else -> null
+        }
         worker.execute {
             try {
+                if (mqttCommand != null && mqttConnected && publishMqtt(mqttCommand)) {
+                    handler.post {
+                        connection.text = "Comandă $mqttCommand trimisă prin internet."
+                        connection.setTextColor(green)
+                    }
+                    return@execute
+                }
                 request(path)
                 readState()
             } catch (_: Exception) {
                 handler.post {
-                    connection.text = "Comandă nereușită – verifică legătura cu ESP32."
+                    connection.text = "Comandă nereușită – verifică legătura locală sau MQTT."
                     connection.setTextColor(Color.rgb(255, 170, 70))
                 }
             }
