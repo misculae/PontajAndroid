@@ -7,6 +7,7 @@
     <application
         android:allowBackup="false"
         android:label="MISCULAE SMART HOME"
+        android:icon="@drawable/ic_smart_home"
         android:theme="@android:style/Theme.Material.NoActionBar"
         android:usesCleartextTraffic="true">
         <activity
