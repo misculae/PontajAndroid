@@ -67,6 +67,7 @@ class MainActivity : Activity() {
             setBackgroundColor(panel)
             setPadding(14, 8, 14, 8)
         }
+        ipInput.setText("192.168.0.129")
         page.addView(ipInput, matchWrap())
         page.addView(actionButton("CONECTARE", cyan) { readState() })
         connection = label("Deconectat", 15, Color.LTGRAY, true)
@@ -140,7 +141,13 @@ class MainActivity : Activity() {
                 val json = JSONObject(request("/state") ?: throw IllegalStateException("Introdu IP-ul ESP32"))
                 val h = json.optString("umiditate", "--")
                 val t = json.optString("temperatura", "--")
-                val fan = if (json.optBoolean("ventilator")) "PORNIT" else "OPRIT"
+                val fanValue = json.opt("ventilator")
+                val fan = when (fanValue) {
+                    is Boolean -> if (fanValue) "PORNIT" else "OPRIT"
+                    else -> fanValue?.toString()?.uppercase()?.let {
+                        if (it == "PORNIT" || it == "ON" || it == "TRUE") "PORNIT" else "OPRIT"
+                    } ?: "OPRIT"
+                }
                 val mode = json.optString("mod", "--")
                 val start = json.optString("pornire", "78").substringBefore(".")
                 val stop = json.optString("oprire", "70").substringBefore(".")
