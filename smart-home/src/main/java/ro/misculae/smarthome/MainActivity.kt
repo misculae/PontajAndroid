@@ -1,0 +1,198 @@
+package ro.misculae.smarthome
+
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private val navy = Color.rgb(8, 18, 38)
+    private val panel = Color.rgb(19, 39, 72)
+    private val cyan = Color.rgb(0, 190, 255)
+    private val green = Color.rgb(45, 220, 100)
+    private val worker = Executors.newSingleThreadExecutor()
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var ipInput: EditText
+    private lateinit var connection: TextView
+    private lateinit var humidity: TextView
+    private lateinit var temperature: TextView
+    private lateinit var fanState: TextView
+    private lateinit var modeState: TextView
+
+    private val poll = object : Runnable {
+        override fun run() {
+            readState()
+            handler.postDelayed(this, 5000)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = navy
+        window.navigationBarColor = navy
+
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 24, 22, 24)
+            setBackgroundColor(navy)
+        }
+        val scroll = ScrollView(this).apply { addView(page) }
+
+        page.addView(label("MISCULAE", 30, Color.WHITE, true))
+        page.addView(label("SMART HOME", 25, cyan, true))
+        page.addView(label("by MISCULAE", 14, Color.LTGRAY, false))
+        page.addView(space(22))
+
+        ipInput = EditText(this).apply {
+            hint = "IP ESP32 (ex. 192.168.0.129)"
+            setHintTextColor(Color.LTGRAY)
+            setTextColor(Color.WHITE)
+            textSize = 16f
+            singleLine = true
+            setBackgroundColor(panel)
+            setPadding(14, 8, 14, 8)
+        }
+        page.addView(ipInput, matchWrap())
+        page.addView(actionButton("CONECTARE", cyan) { readState() })
+        connection = label("Deconectat", 15, Color.LTGRAY, true)
+        page.addView(connection)
+        page.addView(space(16))
+
+        page.addView(section("VENTILATOR BAIE"))
+        humidity = label("Umiditate: -- %", 22, Color.WHITE, true)
+        temperature = label("Temperatură: -- °C", 22, Color.WHITE, true)
+        fanState = label("Ventilator: --", 18, Color.WHITE, true)
+        modeState = label("Mod: --", 18, Color.WHITE, true)
+        page.addView(humidity)
+        page.addView(temperature)
+        page.addView(fanState)
+        page.addView(modeState)
+        page.addView(space(10))
+
+        page.addView(actionButton("PORNIT MANUAL", green) { command("/on") })
+        page.addView(actionButton("OPRIT", Color.rgb(220, 65, 75)) { command("/off") })
+        page.addView(actionButton("AUTOMAT", cyan) { command("/auto") })
+        page.addView(space(18))
+        page.addView(section("ÎN CURÂND"))
+        page.addView(label("Termostat centrală • Irigare grădină • Iluminat • Sistem fotovoltaic", 16, Color.LTGRAY, false))
+
+        setContentView(scroll)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        handler.post(poll)
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(poll)
+        super.onPause()
+    }
+
+    private fun baseUrl(): String {
+        val host = ipInput.text.toString().trim().removePrefix("http://").removeSuffix("/")
+        return "http://$host"
+    }
+
+    private fun request(path: String): String? {
+        val host = ipInput.text.toString().trim()
+        if (host.isBlank()) return null
+        val connection = (URL(baseUrl() + path).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 2500
+            readTimeout = 2500
+            requestMethod = "GET"
+        }
+        return try {
+            connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun readState() {
+        worker.execute {
+            try {
+                val json = JSONObject(request("/state") ?: throw IllegalStateException("Introdu IP-ul ESP32"))
+                val h = json.optString("umiditate", "--")
+                val t = json.optString("temperatura", "--")
+                val fan = if (json.optBoolean("ventilator")) "PORNIT" else "OPRIT"
+                val mode = json.optString("mod", "--")
+                handler.post {
+                    connection.text = "● Conectat la ESP32"
+                    connection.setTextColor(green)
+                    humidity.text = "Umiditate: $h %"
+                    temperature.text = "Temperatură: $t °C"
+                    fanState.text = "Ventilator: $fan"
+                    modeState.text = "Mod: $mode"
+                }
+            } catch (e: Exception) {
+                handler.post {
+                    connection.text = "● Nu se poate conecta. Verifică IP-ul și Wi-Fi-ul."
+                    connection.setTextColor(Color.rgb(255, 170, 70))
+                }
+            }
+        }
+    }
+
+    private fun command(path: String) {
+        worker.execute {
+            try {
+                request(path)
+                readState()
+            } catch (_: Exception) {
+                handler.post {
+                    connection.text = "Comandă nereușită – verifică legătura cu ESP32."
+                    connection.setTextColor(Color.rgb(255, 170, 70))
+                }
+            }
+        }
+    }
+
+    private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = size.toFloat()
+            setTextColor(color)
+            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(2, 5, 2, 5)
+        }
+
+    private fun section(text: String): TextView =
+        TextView(this).apply {
+            this.text = text
+            textSize = 18f
+            setTextColor(cyan)
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(14, 14, 14, 14)
+            setBackgroundColor(panel)
+        }
+
+    private fun actionButton(text: String, color: Int, action: () -> Unit): Button =
+        Button(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            setBackgroundColor(color)
+            setOnClickListener { action() }
+        }
+
+    private fun space(height: Int) = View(this).apply {
+        layoutParams = LinearLayout.LayoutParams(1, height)
+    }
+
+    private fun matchWrap() = LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT,
+        LinearLayout.LayoutParams.WRAP_CONTENT
+    )
+}
