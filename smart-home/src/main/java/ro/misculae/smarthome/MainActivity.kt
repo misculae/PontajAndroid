@@ -682,6 +682,27 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun setFanVisual(isOn: Boolean) {
+        if (!::fanIcon.isInitialized) return
+        fanRotation?.cancel()
+        fanRotation = null
+        if (isOn) {
+            fanIcon.imageTintList = android.content.res.ColorStateList.valueOf(green)
+            fanIcon.contentDescription = "Ventilator pornit"
+            fanRotation = ObjectAnimator.ofFloat(fanIcon, View.ROTATION, 0f, 360f).apply {
+                duration = 900
+                repeatCount = ObjectAnimator.INFINITE
+                repeatMode = ObjectAnimator.RESTART
+                interpolator = LinearInterpolator()
+                start()
+            }
+        } else {
+            fanIcon.rotation = 0f
+            fanIcon.imageTintList = android.content.res.ColorStateList.valueOf(muted)
+            fanIcon.contentDescription = "Ventilator oprit"
+        }
+    }
+
     private fun rounded(color: Int, radiusDp: Int): GradientDrawable =
         GradientDrawable().apply {
             setColor(color)
