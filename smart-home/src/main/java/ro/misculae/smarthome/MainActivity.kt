@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -51,61 +53,118 @@ class MainActivity : Activity() {
 
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 24, 22, 24)
+            setPadding(20, 24, 20, 28)
             setBackgroundColor(navy)
         }
-        val scroll = ScrollView(this).apply { addView(page) }
+        val scroll = ScrollView(this).apply {
+            setFillViewport(true)
+            addView(page)
+        }
 
-        page.addView(label("MISCULAE", 30, Color.WHITE, true))
-        page.addView(label("SMART HOME", 25, cyan, true))
-        page.addView(label("by MISCULAE", 14, Color.LTGRAY, false))
-        page.addView(space(22))
+        page.addView(label("BUN VENIT", 13, cyan, true))
+        page.addView(label("MISCULAE", 32, Color.WHITE, true))
+        page.addView(label("SMART HOME", 20, cyan, true))
+        page.addView(label("Controlează-ți casa și terenul, de oriunde.", 14, Color.LTGRAY, false))
+        page.addView(space(20))
 
+        val homeTag = label("⌂   ACASĂ", 14, Color.WHITE, true)
+        homeTag.background = rounded(Color.rgb(25, 55, 88), 24)
+        homeTag.setPadding(18, 10, 18, 10)
+        page.addView(homeTag, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ))
+        page.addView(space(14))
+
+        val connectionCard = card()
+        connection = label("●  Se verifică legătura cu ESP32...", 14, Color.LTGRAY, true)
+        connectionCard.addView(connection)
+        page.addView(label("DISPOZITIV", 12, cyan, true))
         ipInput = EditText(this).apply {
-            hint = "IP ESP32 (ex. 192.168.0.129)"
-            setHintTextColor(Color.LTGRAY)
+            hint = "Adresa IP a ESP32"
+            setHintTextColor(Color.rgb(145, 163, 190))
             setTextColor(Color.WHITE)
-            textSize = 16f
+            textSize = 15f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
-            setBackgroundColor(panel)
-            setPadding(14, 8, 14, 8)
+            background = rounded(Color.rgb(29, 48, 77), 14)
+            setPadding(16, 12, 16, 12)
         }
         ipInput.setText(getPreferences(Context.MODE_PRIVATE).getString("esp32_ip", "192.168.0.129"))
-        page.addView(ipInput, matchWrap())
-        page.addView(actionButton("CAUTĂ ESP32 ÎN REȚEA", green) { discoverEsp32() })
-        page.addView(actionButton("CONECTARE", cyan) { readState() })
-        connection = label("Deconectat", 15, Color.LTGRAY, true)
-        page.addView(connection)
-        page.addView(space(16))
+        connectionCard.addView(ipInput, matchWrap())
+        connectionCard.addView(actionButton("⌕  CAUTĂ ESP32 ÎN REȚEA", green) { discoverEsp32() })
+        connectionCard.addView(actionButton("CONECTARE", cyan) { readState() })
+        page.addView(connectionCard)
+        page.addView(space(20))
 
-        page.addView(section("VENTILATOR BAIE"))
-        humidity = label("Umiditate: -- %", 22, Color.WHITE, true)
-        temperature = label("Temperatură: -- °C", 22, Color.WHITE, true)
-        fanState = label("Ventilator: --", 18, Color.WHITE, true)
-        modeState = label("Mod: --", 18, Color.WHITE, true)
-        page.addView(humidity)
-        page.addView(temperature)
-        page.addView(fanState)
-        page.addView(modeState)
+        page.addView(label("MONITORIZARE", 12, cyan, true))
+        page.addView(label("Ventilator baie", 22, Color.WHITE, true))
+        page.addView(space(8))
+        val metrics = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val humidityCard = card()
+        humidity = label("--%", 30, Color.WHITE, true)
+        humidityCard.addView(label("UMIDITATE", 11, Color.LTGRAY, true))
+        humidityCard.addView(humidity)
+        val temperatureCard = card()
+        temperature = label("--°C", 30, Color.WHITE, true)
+        temperatureCard.addView(label("TEMPERATURĂ", 11, Color.LTGRAY, true))
+        temperatureCard.addView(temperature)
+        val half = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        half.marginEnd = 8
+        metrics.addView(humidityCard, half)
+        val half2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        half2.marginStart = 8
+        metrics.addView(temperatureCard, half2)
+        page.addView(metrics)
         page.addView(space(12))
 
-        page.addView(section("PRAGURI UMIDITATE"))
-        page.addView(label("Pornește ventilatorul la (%)", 15, Color.WHITE, true))
-        startThreshold = numberInput("78")
-        page.addView(startThreshold, matchWrap())
-        page.addView(label("Oprește ventilatorul la (%)", 15, Color.WHITE, true))
-        stopThreshold = numberInput("70")
-        page.addView(stopThreshold, matchWrap())
-        page.addView(actionButton("SALVEAZĂ PRAGURILE", cyan) { saveThresholds() })
-        page.addView(space(10))
+        val fanCard = card()
+        fanCard.addView(label("STAREA SISTEMULUI", 11, Color.LTGRAY, true))
+        fanState = label("VENTILATOR OPRIT", 20, Color.WHITE, true)
+        modeState = label("Mod: --", 14, cyan, true)
+        fanCard.addView(fanState)
+        fanCard.addView(modeState)
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val onButton = actionButton("PORNIT", green) { command("/on") }
+        val offButton = actionButton("OPRIT", Color.rgb(190, 62, 76)) { command("/off") }
+        val autoButton = actionButton("AUTO", cyan) { command("/auto") }
+        val third = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        third.marginEnd = 4
+        controls.addView(onButton, third)
+        val third2 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        third2.marginStart = 4
+        third2.marginEnd = 4
+        controls.addView(offButton, third2)
+        val third3 = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        third3.marginStart = 4
+        controls.addView(autoButton, third3)
+        fanCard.addView(controls)
+        page.addView(fanCard)
+        page.addView(space(16))
 
-        page.addView(actionButton("PORNIT MANUAL", green) { command("/on") })
-        page.addView(actionButton("OPRIT", Color.rgb(220, 65, 75)) { command("/off") })
-        page.addView(actionButton("AUTOMAT", cyan) { command("/auto") })
+        val thresholdCard = card()
+        thresholdCard.addView(label("AUTOMATIZARE", 12, cyan, true))
+        thresholdCard.addView(label("Praguri de umiditate", 19, Color.WHITE, true))
+        thresholdCard.addView(label("Pornește ventilatorul la (%)", 13, Color.LTGRAY, true))
+        startThreshold = numberInput("78")
+        thresholdCard.addView(startThreshold, matchWrap())
+        thresholdCard.addView(label("Oprește ventilatorul la (%)", 13, Color.LTGRAY, true))
+        stopThreshold = numberInput("70")
+        thresholdCard.addView(stopThreshold, matchWrap())
+        thresholdCard.addView(actionButton("SALVEAZĂ SETĂRILE", cyan) { saveThresholds() })
+        page.addView(thresholdCard)
+        page.addView(space(20))
+
+        page.addView(label("TEREN", 12, cyan, true))
+        val landCard = card()
+        landCard.addView(label("Sistem fotovoltaic", 18, Color.WHITE, true))
+        landCard.addView(label("Monitorizare invertor și baterie", 14, Color.LTGRAY, false))
+        landCard.addView(label("Irigare și senzori", 14, Color.LTGRAY, false))
+        landCard.addView(label("Aceste module vor fi adăugate în etapele următoare.", 12, Color.rgb(150, 170, 195), false))
+        page.addView(landCard)
         page.addView(space(18))
-        page.addView(section("ÎN CURÂND"))
-        page.addView(label("Termostat centrală • Irigare grădină • Iluminat • Sistem fotovoltaic", 16, Color.LTGRAY, false))
+        page.addView(label("MISCULAE SMART HOME  •  versiune în dezvoltare", 11, Color.rgb(130, 150, 180), false))
 
         setContentView(scroll)
     }
@@ -289,6 +348,24 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun rounded(color: Int, radiusDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radiusDp * resources.displayMetrics.density
+        }
+
+    private fun card(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        background = rounded(panel, 20)
+        setPadding(18, 16, 18, 16)
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        lp.bottomMargin = 0
+        layoutParams = lp
+    }
+
     private fun numberInput(value: String): EditText = EditText(this).apply {
         setText(value)
         setTextColor(Color.WHITE)
@@ -296,8 +373,8 @@ class MainActivity : Activity() {
         textSize = 18f
         inputType = InputType.TYPE_CLASS_NUMBER
         setSingleLine(true)
-        setBackgroundColor(panel)
-        setPadding(14, 8, 14, 8)
+        background = rounded(Color.rgb(29, 48, 77), 14)
+        setPadding(14, 10, 14, 10)
     }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
@@ -305,7 +382,7 @@ class MainActivity : Activity() {
             this.text = text
             textSize = size.toFloat()
             setTextColor(color)
-            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
+            if (bold) setTypeface(null, Typeface.BOLD)
             setPadding(2, 5, 2, 5)
         }
 
@@ -316,14 +393,17 @@ class MainActivity : Activity() {
             setTextColor(cyan)
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(14, 14, 14, 14)
-            setBackgroundColor(panel)
+            background = rounded(panel, 16)
         }
 
     private fun actionButton(text: String, color: Int, action: () -> Unit): Button =
         Button(this).apply {
             this.text = text
             setTextColor(Color.WHITE)
-            setBackgroundColor(color)
+            background = rounded(color, 14)
+            setPadding(10, 8, 10, 8)
+            isAllCaps = false
+            textSize = 13f
             setOnClickListener { action() }
         }
 
