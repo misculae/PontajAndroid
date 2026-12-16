@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "PontajAndroid"
-include(":app")
+include(":app", ":smart-home")
