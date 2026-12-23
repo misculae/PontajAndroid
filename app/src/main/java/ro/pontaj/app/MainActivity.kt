@@ -5,6 +5,11 @@ import android.app.Activity
 import android.app.DatePickerDialog
 import android.app.AlertDialog
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Xml
+import org.xmlpull.v1.XmlPullParser
+import java.net.URL
 import android.graphics.Color
 import android.graphics.Typeface
 import android.view.Gravity
@@ -42,6 +47,12 @@ class MainActivity : Activity() {
     private lateinit var periodText: TextView
     private lateinit var totalHours: TextView
     private lateinit var totalPay: TextView
+    private lateinit var totalRon: TextView
+    private lateinit var totalEur: TextView
+    private lateinit var totalUsd: TextView
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var bnrEur = prefsRate("EUR")
+    private var bnrUsd = prefsRate("USD")
     private lateinit var startButton: Button
     private lateinit var endButton: Button
 
@@ -62,6 +73,45 @@ class MainActivity : Activity() {
         loadContractPeriod()
         buildScreen()
         showPeriod()
+        refreshBnrRates()
+    }
+
+    private fun prefsRate(code: String): Double =
+        getSharedPreferences("pontaj_data", Context.MODE_PRIVATE).getString("bnr_$code", "0")?.toDoubleOrNull() ?: 0.0
+
+    private fun refreshBnrRates() {
+        Thread {
+            try {
+                val connection = URL("https://www.bnr.ro/nbrfxrates.xml").openConnection()
+                connection.connectTimeout = 10000
+                connection.readTimeout = 10000
+                connection.getInputStream().use { stream ->
+                    val parser = Xml.newPullParser()
+                    parser.setInput(stream, "UTF-8")
+                    var eur = 0.0
+                    var usd = 0.0
+                    var event = parser.eventType
+                    while (event != XmlPullParser.END_DOCUMENT) {
+                        if (event == XmlPullParser.START_TAG && parser.name == "Rate") {
+                            val code = parser.getAttributeValue(null, "currency")
+                            val multiplier = parser.getAttributeValue(null, "multiplier")?.toDoubleOrNull() ?: 1.0
+                            val value = parser.nextText().trim().replace(",", ".").toDoubleOrNull()?.div(multiplier) ?: 0.0
+                            if (code == "EUR") eur = value
+                            if (code == "USD") usd = value
+                        }
+                        event = parser.next()
+                    }
+                    if (eur > 0 && usd > 0) {
+                        bnrEur = eur
+                        bnrUsd = usd
+                        prefs.edit().putString("bnr_EUR", eur.toString()).putString("bnr_USD", usd.toString()).apply()
+                        mainHandler.post { showPeriod() }
+                    }
+                }
+            } catch (_: Exception) {
+                // Păstrează ultimul curs BNR salvat dacă nu există internet.
+            }
+        }.start()
     }
 
     private fun dp(value: Int): Int =
@@ -202,13 +252,29 @@ class MainActivity : Activity() {
         }
         root.addView(totalHours)
 
-        totalPay = TextView(this).apply {
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(30, 120, 70))
-            setPadding(dp(8), dp(4), dp(8), dp(10))
+        totalPay = TextView(this)
+        val moneyRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        root.addView(totalPay)
+        fun moneyBox(label: String, color: Int): TextView = TextView(this).apply {
+            text = "$label\\n--"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(color)
+            setPadding(dp(4), dp(10), dp(4), dp(10))
+            setBackgroundColor(Color.WHITE)
+        }
+        totalRon = moneyBox("RON", Color.rgb(30, 70, 110))
+        totalEur = moneyBox("EUR", Color.rgb(30, 120, 70))
+        totalUsd = moneyBox("USD", Color.rgb(35, 90, 150))
+        listOf(totalRon, totalEur, totalUsd).forEach { box ->
+            val lp = LinearLayout.LayoutParams(0, dp(68), 1f)
+            lp.setMargins(dp(2), dp(3), dp(2), dp(8))
+            moneyRow.addView(box, lp)
+        }
+        root.addView(moneyRow)
 
         val saveButton = Button(this).apply {
             text = "SALVEAZĂ PONTAJUL"
@@ -612,9 +678,30 @@ class MainActivity : Activity() {
         }
 
         totalHours.text = "Total ore: $sum"
-        totalPay.text = "Total de plată: %.2f %s".format(
-            sum * hourlyRate,
-            currency
-        )
+        val amount = sum * hourlyRate
+        val ron: Double
+        val eur: Double
+        val usd: Double
+        when (currency) {
+            "EUR" -> {
+                eur = amount
+                ron = if (bnrEur > 0) amount * bnrEur else 0.0
+                usd = if (bnrEur > 0 && bnrUsd > 0) ron / bnrUsd else 0.0
+            }
+            "USD" -> {
+                usd = amount
+                ron = if (bnrUsd > 0) amount * bnrUsd else 0.0
+                eur = if (bnrUsd > 0 && bnrEur > 0) ron / bnrEur else 0.0
+            }
+            else -> {
+                ron = amount
+                eur = if (bnrEur > 0) ron / bnrEur else 0.0
+                usd = if (bnrUsd > 0) ron / bnrUsd else 0.0
+            }
+        }
+        totalPay.text = "Total: %.2f %s".format(amount, currency)
+        totalRon.text = "RON\\n" + if (currency == "RON") "%.2f".format(ron) else if (bnrEur > 0 && bnrUsd > 0) "%.2f".format(ron) else "--"
+        totalEur.text = "EUR\\n" + if (currency == "EUR") "%.2f".format(eur) else if (bnrEur > 0) "%.2f".format(eur) else "--"
+        totalUsd.text = "USD\\n" + if (currency == "USD") "%.2f".format(usd) else if (bnrUsd > 0) "%.2f".format(usd) else "--"
     }
 }
