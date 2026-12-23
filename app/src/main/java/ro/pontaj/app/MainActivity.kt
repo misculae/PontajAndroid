@@ -51,8 +51,8 @@ class MainActivity : Activity() {
     private lateinit var totalEur: TextView
     private lateinit var totalUsd: TextView
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var bnrEur = prefsRate("EUR")
-    private var bnrUsd = prefsRate("USD")
+    private var bnrEur = 0.0
+    private var bnrUsd = 0.0
     private lateinit var startButton: Button
     private lateinit var endButton: Button
 
@@ -69,6 +69,8 @@ class MainActivity : Activity() {
 
         if (activeContract !in contracts) activeContract = contracts.first()
 
+        bnrEur = prefsRate("EUR")
+        bnrUsd = prefsRate("USD")
         loadContractSettings()
         loadContractPeriod()
         buildScreen()
