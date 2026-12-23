@@ -6,7 +6,6 @@ import android.app.DatePickerDialog
 import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.view.Gravity
 import android.view.View
@@ -68,30 +67,6 @@ class MainActivity : Activity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-
-    private fun rounded(color: Int, radius: Int = 16): GradientDrawable =
-        GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
-        }
-
-    private fun modernButton(
-        label: String,
-        backgroundColor: Int,
-        textColor: Int = Color.WHITE
-    ): Button = Button(this).apply {
-        text = label
-        textSize = 14f
-        isAllCaps = false
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(textColor)
-        background = rounded(backgroundColor, 14)
-        stateListAnimator = null
-        minHeight = dp(46)
-        minimumHeight = dp(46)
-        setPadding(dp(10), dp(4), dp(10), dp(4))
-    }
-
     private fun contractId(): String =
         Base64.encodeToString(
             activeContract.toByteArray(Charsets.UTF_8),
@@ -147,46 +122,45 @@ class MainActivity : Activity() {
             .commit()
 
     private fun buildScreen() {
-        val navy = Color.rgb(19, 35, 59)
-        val green = Color.rgb(30, 160, 105)
-        val backgroundColor = Color.rgb(242, 245, 249)
-
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(backgroundColor)
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setBackgroundColor(Color.rgb(247, 248, 250))
+            setPadding(dp(12), dp(10), dp(12), dp(10))
         }
 
         val title = TextView(this).apply {
             text = "PONTAJ"
-            textSize = 28f
+            textSize = 30f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(navy)
+            setTextColor(Color.rgb(15, 42, 78))
             gravity = Gravity.CENTER
         }
         root.addView(title)
 
         val subtitle = TextView(this).apply {
             text = "by Misculae"
-            textSize = 15f
+            textSize = 19f
             typeface = Typeface.create("serif", Typeface.ITALIC)
-            setTextColor(Color.rgb(185, 140, 45))
+            setTextColor(Color.rgb(190, 140, 35))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(12))
         }
         root.addView(subtitle)
 
-        val contractButton = modernButton("Contract: $activeContract", navy)
-        contractButton.setOnClickListener { manageContracts() }
+        val contractButton = Button(this).apply {
+            text = "Contract: $activeContract"
+            textSize = 15f
+            setOnClickListener { manageContracts() }
+        }
         root.addView(contractButton)
         contractText = contractButton
 
         periodText = TextView(this).apply {
-            textSize = 16f
+            textSize = 17f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(navy)
-            setPadding(0, dp(12), 0, dp(6))
+            setTextColor(Color.BLACK)
+            setPadding(0, dp(8), 0, dp(4))
         }
         root.addView(periodText)
 
@@ -195,87 +169,85 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
 
-        startButton = modernButton("", Color.rgb(225, 232, 241), navy).apply {
+        startButton = Button(this).apply {
             textSize = 12f
             setOnClickListener { chooseDate(true) }
         }
-        endButton = modernButton("", Color.rgb(225, 232, 241), navy).apply {
+
+        endButton = Button(this).apply {
             textSize = 12f
             setOnClickListener { chooseDate(false) }
         }
 
-        dateButtons.addView(startButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-            marginEnd = dp(5)
-        })
-        dateButtons.addView(endButton, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
-            marginStart = dp(5)
-        })
+        dateButtons.addView(
+            startButton,
+            LinearLayout.LayoutParams(0, dp(50), 1f)
+        )
+        dateButtons.addView(
+            endButton,
+            LinearLayout.LayoutParams(0, dp(50), 1f)
+        )
         root.addView(dateButtons)
 
-        val rateButton = modernButton("⚙  Setare tarif orar", navy)
-        rateButton.setOnClickListener { editRate() }
-        val rateParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(48)
-        ).apply {
-            topMargin = dp(8)
-            bottomMargin = dp(10)
-        }
-        root.addView(rateButton, rateParams)
-
-        val summary = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = rounded(navy, 18)
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-        }
+        root.addView(Button(this).apply {
+            text = "Setare tarif orar"
+            setOnClickListener { editRate() }
+        })
 
         totalHours = TextView(this).apply {
-            textSize = 19f
+            textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, dp(5))
+            setTextColor(Color.rgb(30, 70, 110))
+            setPadding(dp(8), dp(8), dp(8), dp(4))
         }
+        root.addView(totalHours)
+
         totalPay = TextView(this).apply {
             textSize = 18f
             typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(120, 230, 170))
+            setTextColor(Color.rgb(30, 120, 70))
+            setPadding(dp(8), dp(4), dp(8), dp(10))
         }
-        summary.addView(totalHours)
-        summary.addView(totalPay)
-        root.addView(summary, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply {
-            bottomMargin = dp(10)
-        })
+        root.addView(totalPay)
 
-        val saveButton = modernButton("✓  SALVEAZĂ PONTAJUL", green)
-        saveButton.textSize = 15f
-        saveButton.setOnClickListener {
-            val saved = saveContractPeriod() && prefs.edit().commit()
-            Toast.makeText(
-                this@MainActivity,
-                if (saved) "Pontajul a fost salvat." else "Eroare la salvare. Încearcă din nou.",
-                Toast.LENGTH_LONG
-            ).show()
+        val saveButton = Button(this).apply {
+            text = "SALVEAZĂ PONTAJUL"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setOnClickListener {
+                val saved = saveContractPeriod() && prefs.edit().commit()
+                Toast.makeText(
+                    this@MainActivity,
+                    if (saved) "Pontajul a fost salvat." else "Eroare la salvare. Încearcă din nou.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
-        root.addView(saveButton, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, dp(50)
-        ).apply {
-            bottomMargin = dp(8)
-        })
+        root.addView(
+            saveButton,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(52)
+            )
+        )
 
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-        }
+        val scroll = ScrollView(this)
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(2), 0, dp(8))
         }
         scroll.addView(content)
-        root.addView(scroll, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f
-        ))
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
 
         setContentView(root)
+        contractText = root.getChildAt(2) as TextView
     }
 
     private fun manageContracts() {
@@ -544,6 +516,7 @@ class MainActivity : Activity() {
 
         startButton.text = "De la: ${dateFormat.format(startDate.time)}"
         endButton.text = "Până la: ${dateFormat.format(endDate.time)}"
+
         periodText.text =
             "${dateFormat.format(startDate.time)} – ${dateFormat.format(endDate.time)}"
 
@@ -551,23 +524,22 @@ class MainActivity : Activity() {
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = rounded(Color.rgb(19, 35, 59), 12)
-            setPadding(dp(4), dp(7), dp(4), dp(7))
+            setBackgroundColor(Color.rgb(15, 42, 78))
+            setPadding(dp(3), dp(8), dp(3), dp(8))
         }
 
-        listOf("Data", "Intrare", "Ieșire", "Ore").forEach { label ->
+        listOf("Data", "Intrare", "Ieșire", "Ore").forEach {
             val text = TextView(this).apply {
-                this.text = label
+                this.text = it
                 textSize = 12f
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
             }
-            header.addView(text, LinearLayout.LayoutParams(0, dp(32), 1f))
+            header.addView(text, LinearLayout.LayoutParams(0, dp(34), 1f))
         }
-        content.addView(header, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { bottomMargin = dp(6) })
+
+        content.addView(header)
 
         var sum = 0
         val current = startDate.clone() as Calendar
@@ -577,68 +549,72 @@ class MainActivity : Activity() {
             val hours = workedHours(date)
             sum += hours
 
-            val rowColor = when {
-                hours == 0 -> Color.rgb(235, 238, 242)
+            val background = when {
+                hours == 0 -> Color.rgb(235, 237, 240)
                 hours < 10 -> Color.WHITE
-                hours < 12 -> Color.rgb(225, 245, 228)
-                hours < 14 -> Color.rgb(185, 230, 190)
-                else -> Color.rgb(245, 218, 218)
+                hours < 12 -> Color.rgb(220, 245, 220)
+                hours < 14 -> Color.rgb(160, 220, 165)
+                else -> Color.rgb(215, 125, 125)
             }
 
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                background = rounded(rowColor, 12)
-                setPadding(dp(3), dp(4), dp(3), dp(4))
+                setPadding(dp(2), dp(5), dp(2), dp(5))
+                setBackgroundColor(background)
             }
 
             val dayText = TextView(this).apply {
                 text = dateFormat.format(date.time)
                 textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setTextColor(Color.rgb(35, 45, 58))
+                setTextColor(Color.BLACK)
             }
-            row.addView(dayText, LinearLayout.LayoutParams(0, dp(48), 1.1f))
+            row.addView(dayText, LinearLayout.LayoutParams(0, dp(52), 1.1f))
 
-            val entry = modernButton(getTime(date, "in").ifBlank { "＋" },
-                Color.rgb(225, 232, 241), Color.rgb(19, 35, 59)).apply {
-                textSize = 16f
+            val entry = Button(this).apply {
+                text = getTime(date, "in").ifBlank { "--" }
+                textSize = 17f
                 setOnClickListener { enterHour(date, "in") }
             }
-            row.addView(entry, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginEnd = dp(2)
-            })
+            row.addView(entry, LinearLayout.LayoutParams(0, dp(48), 1f))
 
-            val exit = modernButton(getTime(date, "out").ifBlank { "＋" },
-                Color.rgb(225, 232, 241), Color.rgb(19, 35, 59)).apply {
-                textSize = 16f
+            val exit = Button(this).apply {
+                text = getTime(date, "out").ifBlank { "--" }
+                textSize = 17f
                 setOnClickListener { enterHour(date, "out") }
             }
-            row.addView(exit, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                marginEnd = dp(2)
-            })
+            row.addView(exit, LinearLayout.LayoutParams(0, dp(48), 1f))
 
             val hoursText = TextView(this).apply {
                 text = hours.toString()
                 textSize = 15f
                 typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
-                setTextColor(Color.rgb(19, 35, 59))
+                setTextColor(Color.BLACK)
             }
-            row.addView(hoursText, LinearLayout.LayoutParams(0, dp(48), 0.8f))
+            row.addView(hoursText, LinearLayout.LayoutParams(0, dp(52), 0.8f))
 
-            content.addView(row, LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = dp(5)
-            })
+            content.addView(row)
+
+            val divider = View(this).apply {
+                setBackgroundColor(Color.rgb(210, 215, 220))
+            }
+            content.addView(
+                divider,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                )
+            )
 
             current.add(Calendar.DAY_OF_MONTH, 1)
         }
 
         totalHours.text = "Total ore: $sum"
-        totalPay.text = "Total de plată: %.2f %s".format(sum * hourlyRate, currency)
+        totalPay.text = "Total de plată: %.2f %s".format(
+            sum * hourlyRate,
+            currency
+        )
     }
-
 }
