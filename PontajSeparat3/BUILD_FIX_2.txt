@@ -1,0 +1,1 @@
+Use Google-hosted Maven Central mirror to avoid Maven Central HTTP 429 rate limiting.
