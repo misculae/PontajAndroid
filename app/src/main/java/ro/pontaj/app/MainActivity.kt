@@ -260,7 +260,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         fun moneyBox(label: String, color: Int): TextView = TextView(this).apply {
-            text = "$label\\n--"
+            text = "$label\n--"
             textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -702,8 +702,8 @@ class MainActivity : Activity() {
             }
         }
         totalPay.text = "Total: %.2f %s".format(amount, currency)
-        totalRon.text = "RON\\n" + if (currency == "RON") "%.2f".format(ron) else if (bnrEur > 0 && bnrUsd > 0) "%.2f".format(ron) else "--"
-        totalEur.text = "EUR\\n" + if (currency == "EUR") "%.2f".format(eur) else if (bnrEur > 0) "%.2f".format(eur) else "--"
-        totalUsd.text = "USD\\n" + if (currency == "USD") "%.2f".format(usd) else if (bnrUsd > 0) "%.2f".format(usd) else "--"
+        totalRon.text = "RON\n" + if (currency == "RON") "%.2f".format(ron) else if ((currency == "EUR" && bnrEur > 0) || (currency == "USD" && bnrUsd > 0)) "%.2f".format(ron) else "--"
+        totalEur.text = "EUR\n" + if (currency == "EUR") "%.2f".format(eur) else if (bnrEur > 0) "%.2f".format(eur) else "--"
+        totalUsd.text = "USD\n" + if (currency == "USD") "%.2f".format(usd) else if (bnrUsd > 0) "%.2f".format(usd) else "--"
     }
 }
